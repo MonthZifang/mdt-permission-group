@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
+import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
@@ -375,6 +376,12 @@ public final class PermissionGroupPlugin extends Plugin implements PermissionGro
         if (player != null && player.admin && groups.containsKey(coreConfig.adminFallbackGroupId)) {
             return coreConfig.adminFallbackGroupId;
         }
+        if (player != null && coreConfig.bindStateFallbackEnabled) {
+            String bindStateGroup = resolveBindStateFallbackGroup(player);
+            if (bindStateGroup != null && groups.containsKey(bindStateGroup)) {
+                return bindStateGroup;
+            }
+        }
         if (groups.containsKey(coreConfig.defaultGroupId)) {
             return coreConfig.defaultGroupId;
         }
@@ -382,6 +389,25 @@ public final class PermissionGroupPlugin extends Plugin implements PermissionGro
             return groups.keySet().iterator().next();
         }
         return "default";
+    }
+
+    private String resolveBindStateFallbackGroup(Player player) {
+        try {
+            String uuid = player.uuid();
+            String comId = resolveComIdByUuid(uuid);
+            Map<String, String> result = queryBindingProfile(coreConfig.bindQueryProfileByComid, comId);
+            if (result.isEmpty()) {
+                result = queryBindingProfile(coreConfig.bindQueryProfileByUuid, uuid);
+            }
+            if (result.isEmpty()) {
+                return null;
+            }
+            boolean bound = Boolean.parseBoolean(result.getOrDefault(coreConfig.bindStateField, "false"));
+            return bound ? coreConfig.boundGroupId : coreConfig.unboundGroupId;
+        } catch (Exception exception) {
+            Log.warn("Failed to resolve bind-state fallback group: @", exception.getMessage());
+            return null;
+        }
     }
 
     private boolean evaluatePermission(String groupId, PermissionNode node) {
@@ -447,6 +473,12 @@ public final class PermissionGroupPlugin extends Plugin implements PermissionGro
         CoreConfig config = new CoreConfig();
         config.defaultGroupId = normalizeId(properties.getProperty("default.group", "unbound"));
         config.adminFallbackGroupId = normalizeId(properties.getProperty("admin.fallback.group", "sub-admin"));
+        config.boundGroupId = normalizeId(properties.getProperty("bind.group.bound", "bound"));
+        config.unboundGroupId = normalizeId(properties.getProperty("bind.group.unbound", "unbound"));
+        config.bindStateFallbackEnabled = Boolean.parseBoolean(properties.getProperty("bind.fallback.enabled", "true"));
+        config.bindQueryProfileByComid = properties.getProperty("bind.query-profile-by-comid", "bind-local-by-comid").trim();
+        config.bindQueryProfileByUuid = properties.getProperty("bind.query-profile-by-uuid", "bind-local-by-uuid").trim();
+        config.bindStateField = properties.getProperty("bind.state-field", "bound").trim();
         config.joinAnnounceGroup = Boolean.parseBoolean(properties.getProperty("join.announce-group", "true"));
         config.messagePrefix = properties.getProperty("message.prefix", "[accent][MDT 权限组][]").trim();
         config.noPermissionMessage = properties.getProperty("message.no-permission", "你当前的权限组不允许执行这个操作。").trim();
@@ -603,6 +635,42 @@ public final class PermissionGroupPlugin extends Plugin implements PermissionGro
         return uuid.isEmpty() ? null : uuid;
     }
 
+    private String resolveComIdByUuid(String uuid) {
+        if (uuid == null || uuid.trim().isEmpty()) {
+            return "";
+        }
+        try {
+            Class<?> jumpPluginClass = Class.forName("com.mdt.jump.JumpComIdPlugin");
+            Object api = jumpPluginClass.getMethod("getApi").invoke(null);
+            if (api == null) {
+                return "";
+            }
+            Object record = api.getClass().getMethod("getOrCreate", String.class).invoke(api, uuid);
+            if (record == null) {
+                return "";
+            }
+            Object value = record.getClass().getMethod("getComId").invoke(record);
+            return value == null ? "" : value.toString();
+        } catch (Exception exception) {
+            return "";
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, String> queryBindingProfile(String profileName, String selector) {
+        if (profileName == null || profileName.trim().isEmpty() || selector == null || selector.trim().isEmpty()) {
+            return new LinkedHashMap<String, String>();
+        }
+        try {
+            Class<?> listDataClass = Class.forName("com.mdt.listdata.ListDataSystemPlugin");
+            Method method = listDataClass.getMethod("queryProfile", String.class, String.class);
+            Object result = method.invoke(null, profileName, selector);
+            return result instanceof Map ? (Map<String, String>) result : new LinkedHashMap<String, String>();
+        } catch (Exception exception) {
+            return new LinkedHashMap<String, String>();
+        }
+    }
+
     private File resolveDataRoot() {
         File modsRoot = new File(Vars.dataDirectory.absolutePath(), "mods");
         return new File(new File(modsRoot, "config"), CONFIG_DIR_NAME);
@@ -633,6 +701,12 @@ public final class PermissionGroupPlugin extends Plugin implements PermissionGro
     private static final class CoreConfig {
         private String defaultGroupId = "unbound";
         private String adminFallbackGroupId = "sub-admin";
+        private String boundGroupId = "bound";
+        private String unboundGroupId = "unbound";
+        private boolean bindStateFallbackEnabled = true;
+        private String bindQueryProfileByComid = "bind-local-by-comid";
+        private String bindQueryProfileByUuid = "bind-local-by-uuid";
+        private String bindStateField = "bound";
         private boolean joinAnnounceGroup = true;
         private String messagePrefix = "[accent][MDT 权限组][]";
         private String noPermissionMessage = "你当前的权限组不允许执行这个操作。";

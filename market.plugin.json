@@ -6,7 +6,7 @@
   "author": "monthzifang",
   "description": "Modular permission-group center for players, with configurable action policies and a reusable permission service for other plugins.",
   "descriptionZh": "模块化玩家权限组中心，支持可配置权限组、玩家分组绑定、行为拦截，以及给其他插件复用的统一权限查询服务。",
-  "version": "v1",
+  "version": "V1.2.0 - 157X - 2026x5-9",
   "requiredMarketVersion": "v1",
   "channel": "native",
   "targets": [
