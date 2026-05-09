@@ -1,0 +1,7 @@
+{
+  "name": "mdt-permission-group",
+  "author": "monthzifang",
+  "main": "com.mdt.permission.PermissionGroupPlugin",
+  "description": "模块化玩家权限组中心，支持按权限组控制聊天、建造、拆除、附身、配置分类器/装卸器/逻辑处理器，以及给其他插件提供统一权限查询接口。",
+  "version": "V1.0.0 - 157X"
+}
