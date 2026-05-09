@@ -12,8 +12,11 @@
   "targets": [
     "original"
   ],
-  "downloadUrls": [],
+  "downloadUrls": [
+    "https://raw.githubusercontent.com/MonthZifang/mdt-permission-group/main/dist/mdt-permission-group.jar",
+    "https://raw.githubusercontent.com/MonthZifang/mdt-permission-group/main/plugin.json"
+  ],
   "dependencies": [],
-  "repositoryUrl": "",
+  "repositoryUrl": "https://github.com/MonthZifang/mdt-permission-group",
   "entry": "com.mdt.permission.PermissionGroupPlugin"
 }
